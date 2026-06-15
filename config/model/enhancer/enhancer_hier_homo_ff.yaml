@@ -1,0 +1,158 @@
+name: pose_modified_panormic_feat
+enhance_type: "both"
+
+pose_enhancer:
+  name: pose_hier_homo
+  input_data: "image"  # "image" or "feat"
+  use_norm_xy: false   # 是否给每个view添加归一化xy坐标，对应channel需要加上2个通道，用于后续特征融合
+  limit_pose_to_fov_overlap: false # Small margin (in degrees) subtracted from FOV to avoid numerical boundary cases.
+  fov_overlap_epsilon_deg: 0.5
+  enable_upsample_and_feature_interaction: false  # 可通过配置关闭该步骤以保持旧接口
+  group_feature_interaction: false
+  # 两阶段旋转预测模式
+  rotation_stage1_mode: "full"  # "full" | "yaw_only"
+  trans_gate_tau_start_deg: 180.0
+  trans_gate_tau_end_deg: 180.0
+  debug_translation_use_gt_rotation: false
+  rotation_noise_enabled: false
+  rotation_noise_sigma_deg: 3.0
+  enable_trans_ccl_enhance: false
+  trans_use_gt_anneal_steps: 0
+  trans_gate_warmup_steps: 0
+  trans_gate_tf_start: 0.0
+  trans_gate_tf_end: 0.0
+  enable_bidir_wrap_train: false
+  depth_branch: false
+  use_raw_features: false
+  predict_rot_uncertainty: false
+  predict_trans_uncertainty: false
+  enable_feature_warping: true
+  use_dynamic_warp: false
+  dynamic_warp_margin: 10
+  pose_encoder:
+    name: resnet
+    num_layers: 34
+    num_input_images: 1
+    pretrained: True
+    channels: 3   # images 3 feat 128
+    eca_fusion_reduce: false
+    spatila_softmax: false
+    spatila_softmax_tau: 0.2
+    use_norm_xy: false    # normal xy v2
+    attn_encoder: null
+  # ViT encoder 配置（可选，注释掉则不使用）
+  # vit_encoder:
+  #   # 方式1: 从 Hugging Face Hub 加载（推荐）
+  #   model_path: "siyan824/reloc3r-512"
+  #   from_huggingface: true
+  #   
+  #   # 方式2: 从本地文件加载
+  #   # model_path: "/ws/third_party/reloc3r/Reloc3r-512.pth"
+  #   # from_huggingface: false
+  #   
+  #   img_size: 512
+  #   fusion_strategy: "multi_level"
+  #   fusion_layers: [3, 4]  # 融合到 layer3 和 layer4
+  #   freeze: true
+  feat_attn: 
+    name: pairwise_feat_attention
+    channels: 512
+    num_heads: 8
+    attn_ratio: 0.5
+    n_blocks: 1
+    shortcut: true
+    sppf_kernel: 3
+    use_attn_pos_enc: false
+    attn_pos_enc_mode: weighted
+    use_cpe_qk: false
+    use_cpe_self: false
+    cpe_kernel_size: 7
+    use_self_attn: false
+    use_match_mask: false
+    use_sigmoid: false
+    mask_mode: "min"
+    mask_scale: 4.0
+  feat_fusion:
+    name: pyramid_upsample
+    num_ch_enc: [64, 64, 128, 256, 512]
+    levels: [3, 4]         # 只融合 [-1]→[-2]（fine->coarse: 256<-512）
+    input_strides: [1, 1]  # 与 levels 对齐；也可写成 2（所有选层用同一stride）
+    downsample_mode: bilinear    # 或 avgpool
+  view_interaction:
+    type: 3d_conv          # 3d_conv | local_cross_attn | global_cross_attn
+    blocks: 2              # for 3d_conv
+    # For local/global cross attention:
+    # n_blocks: 1
+    # attn_ratio: 0.5
+    # num_heads: 8
+    # ds: 2                # only for local_cross_attn
+  pose_decoder_rotation:
+    name: pose_decoder_rotation
+    rot_representation: "axisangle"
+    predict_rot_uncertainty: false
+    use_rot_context: false
+    use_uncertainty_weighted_pooling: false
+    use_epipolar_encoding: false
+    view_fused_dict:
+      type: "conv3d_efficient"
+      num_blocks: 3
+      bottleneck_ratio: 4
+      cross_view_strength: "strong"
+      use_intra_att: true
+      view_branch: false
+      view_fused: false
+      block_type: "robust_geometric_block"
+    abs_pos_encoding: false
+    positional_encoding: false
+    learnable_pos_encoding: false
+    feat_index: -1
+    num_input_features: 1
+    num_frames_to_predict_for: 2
+    stride: 1
+    num_view_per_frame: 1    
+    joint_pose: true    # for relative pose with multi-view, if true, the pose is the mean of all views
+    # 注意：如果启用 vit_encoder，layer3 和 layer4 的通道数会翻倍
+    # 不启用 ViT: [64, 64, 128, 256, 512]
+    # 启用 ViT (fusion_layers=[3,4]): [64, 64, 128, 512, 1024]
+    num_ch_enc: [64, 64, 128, 256, 512]
+    adapter_k: 0
+  pose_decoder:
+    name: pose_decoder_depth_aware
+    use_raw_features: false
+    use_rot_context: false
+    predict_trans_uncertainty: false
+    use_epipolar_encoding: false
+    use_score_head: false
+    view_fused_dict:
+      type: "conv3d_efficient"
+      num_blocks: 3
+      bottleneck_ratio: 4
+      cross_view_strength: "strong"
+      use_intra_att: true
+      view_branch: true
+      view_fused: true
+      block_type: "robust_geometric_block"
+    abs_pos_encoding: false
+    positional_encoding: false
+    learnable_pos_encoding: false
+    abs_pos_h: 38
+    abs_pos_w: 50
+    feat_index: -1
+    num_input_features: 1
+    num_frames_to_predict_for: 2
+    use_depth_branch: false
+    head_mode: shared6 # split_rt | split_txy_tz | shared6
+    stride: 1
+    num_view_per_frame: 1    
+    joint_pose: true
+    # 注意：如果启用 vit_encoder，layer3 和 layer4 的通道数会翻倍
+    # 不启用 ViT: [64, 64, 128, 256, 512]
+    # 启用 ViT (fusion_layers=[3,4]): [64, 64, 128, 512, 1024]
+    num_ch_enc: [64, 64, 128, 256, 512]
+    adapter_k: 0
+  
+feat_enhancer:
+  name: panormic_feat
+  panormic_radius: 0.5
+  panormic_resolution: [1.0, 1.0]
+  

@@ -1,0 +1,23 @@
+steps: 320_000 #160_000
+batch_size: 20
+num_workers: 10
+save_every: 10_000
+grad_clip: 0.5
+gamma_steplr: 0.5
+training_res: [800, 608]
+device_num: 0
+save_ckpt_every: 500
+use_amp: false
+accum_steps: 1
+ema_decay: 0.0
+pc_grad: false
+optimizer:
+  type: adamw
+  weight_decay: 0.01
+  alpha: 0.05
+  lr: 3e-4
+  scheduler: "step"
+  warm_up_steps: 5000
+  step_size: 60000
+  gamma: 0.5
+  

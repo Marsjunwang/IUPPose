@@ -1,0 +1,59 @@
+# PoseNet V2 训练配置示例
+# 使用方式: posenet_train=train_pose_v2
+
+# 核心训练配置
+steps: 160000
+batch_size: 20
+num_workers: 10
+lr: 2e-4
+weight_decay: 0.00
+
+# 优化器配置（简化）
+optimizer:
+  type: adamw
+  scheduler: cosine  # "constant" or "cosine"
+  warmup_steps: 2000
+
+# 损失权重
+depth_loss_weight: 0.1
+enable_bidir_loss: false  # 是否启用 1->0 方向监督
+support_inv_depth: true   # 是否支持逆深度损失 (PoseHierarchicalHomoEnhancer)
+
+# 尺度一致性损失配置
+scale_consistency:
+  enabled: false              # 是否启用尺度一致性损失
+  weight: 0.1                # 总权重
+  use_geometric: false        # 几何一致性损失
+  use_scale_ratio: true      # 尺度比率损失
+  use_photometric: true      # 光度重投影损失
+  geometric_weight: 1.0      # 几何一致性权重（重要）
+  scale_ratio_weight: 0.1    # 尺度比率权重（轻量）
+  photometric_weight: 0.5    # 光度重投影权重（中等）
+  use_ssim: true             # 是否使用SSIM
+  ssim_weight: 0.85          # SSIM权重
+
+# 场景归一化配置
+scene_normalization:
+  enabled: true
+  target_depth_median: 100.0  # 目标深度中位数（米）
+  min_scale_factor: 0.001
+  max_scale_factor: 10.0
+
+# 数据集配置
+dataset_type: megadepth  # "megadepth", "scannet", "mixed"
+megadepth_weight: 0.7  # 混合数据集中 MegaDepth 的比例
+training_res: [640, 480]  # ScanNet 图像尺寸 (W, H)
+min_overlap_score: 0.4
+
+# 训练配置
+use_amp: false
+grad_clip: 5.0
+cudnn_benchmark: true
+ddp_find_unused_parameters: false
+
+# 日志和保存
+log_every: 20
+save_every: 10000
+eval_during_train: true
+eval_dataset: auto  # "megadepth", "scannet", "both", "auto"
+

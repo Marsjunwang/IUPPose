@@ -1,0 +1,127 @@
+name: pose_modified_panormic_feat
+enhance_type: "both"
+
+pose_enhancer:
+  # 使用迭代式姿态估计器
+  name: pose_joint_enhancer_iter_v2
+  
+  # 输入配置
+  input_data: "image"
+  use_norm_xy: false
+  limit_pose_to_fov_overlap: false
+  fov_overlap_epsilon_deg: 0.5
+  
+  # 迭代配置（新！）
+  iter_cfg:
+    num_iterations: 3
+    feat_indices: [4, 2, 2]  # 第一次用最低分辨率 1/32，第二次用 1/16
+    decoder_shared: true  # 使用独立解码器
+    fusion_strategy: "concat_conv"  # add/weighted_add/concat_conv
+    warp_resolution: "high_res"
+    output_all_iterations: true  # 输出所有迭代用于多级监督
+  # Encoder 配置（共享）
+  pose_encoder:
+    name: resnet
+    num_layers: 34  # 迭代式使用轻量级 ResNet18
+    num_input_images: 1
+    pretrained: True
+    channels: 3
+    eca_fusion_reduce: false
+    spatila_softmax: false
+    spatila_softmax_tau: 0.2
+    use_norm_xy: false
+    attn_encoder: null
+  
+  # 特征注意力（可选）
+  feat_attn: 
+    name: pairwise_feat_attention
+    channels: 512
+    num_heads: 8
+    attn_ratio: 0.5
+    n_blocks: 1
+    shortcut: true
+    sppf_kernel: 1
+  
+  # 特征融合（可选）
+  feat_fusion:
+    name: pyramid_upsample
+    num_ch_enc: [64, 64, 128, 256, 512]
+    levels: [2, 3, 4]         # 融合 [-1]→[-2]
+    input_strides: [1, 1, 1]
+    downsample_mode: bilinear
+    adaptive_weights: false
+  
+  # 深度预测分支（使用 decoder 内部的深度预测）
+  depth_branch: false
+  
+  # 组特征交互（可选）
+  group_feature_interaction: false
+  
+  # Pose Decoder 配置（每次迭代使用独立解码器）
+  pose_decoder:
+    name: pose_decoder_depth_aware_v3
+    use_depth_branch: true
+    rot_representation: "axisangle"
+    use_rot_context: false
+    use_prev_encoding: false
+    prev_num_freqs: 4
+    prev_fusion_mode: "conv1x1"
+    
+    # View Fusion 配置（每个迭代独立配置）
+    view_fused_dicts:
+      - # 迭代0：低分辨率使用 attention（全局感受野）
+        type: "attention"
+        num_blocks: 2
+        num_heads: 8
+        attn_ratio: 0.5
+        shortcut: true
+        use_self_attn: true
+        use_cpe_qk: false
+        use_cpe_self: false
+        cpe_kernel_size: 7
+        use_match_mask: false
+        mask_mode: "min"
+        mask_scale: 2.0
+        use_sigmoid: true
+      
+      - # 迭代1：高分辨率使用 conv3d_efficient（局部感受野+效率）
+        type: "conv3d_efficient"
+        num_blocks: 8
+        cross_view_strength: "medium"
+        bottleneck_ratio: 4
+        use_intra_att: true
+        view_branch: true
+        view_fused: false
+        block_type: "enhanced_bottleneck"
+    
+    # 位置编码
+    abs_pos_encoding: false
+    positional_encoding: false
+    learnable_pos_encoding: false
+    use_epipolar_encoding: true
+    abs_pos_h: 38
+    abs_pos_w: 50
+    
+    # 特征层级和网络结构
+    feat_index: -1
+    num_input_features: 1
+    num_frames_to_predict_for: 2
+    stride: 1
+    hidden_channels: 256
+    num_view_per_frame: 1
+    joint_pose: true
+    num_ch_enc: [64, 64, 128, 256, 512]
+    num_resconv_block: 2
+    
+    # 轻量级适配器
+    adapter_k: 0
+    adapter_reduction: 4
+    adapter_use_bn: false
+  
+  pose_decoder_rotation: null
+
+feat_enhancer:
+  name: panormic_feat
+  panormic_radius: 0.5
+  panormic_resolution: [1.0, 1.0]
+

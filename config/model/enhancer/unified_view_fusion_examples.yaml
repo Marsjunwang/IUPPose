@@ -1,0 +1,211 @@
+# UnifiedViewFusion 配置示例
+# 
+# 展示如何通过字典列表配置自由组合各种view fusion blocks
+
+# ============================================================
+# 示例 1: 简单的注意力组合
+# ============================================================
+example_1_simple_attention:
+  type: "unified"
+  global_defaults:
+    num_heads: 8
+    attn_ratio: 0.5
+  block_configs:
+    - type: cross
+    - type: self
+    - type: cross
+
+# ============================================================
+# 示例 2: 注意力 + 3D卷积混合
+# ============================================================
+example_2_hybrid:
+  type: "unified"
+  global_defaults:
+    num_heads: 8
+    attn_ratio: 0.5
+    bottleneck_ratio: 4
+    cross_view_strength: "medium"
+    norm_type: "groupnorm"
+  block_configs:
+    - type: cross
+      use_cpe_qk: true
+    - type: enhanced_bottleneck
+      view_branch: true
+    - type: self
+      use_cpe: true
+    - type: cross
+
+# ============================================================
+# 示例 3: 纯3D卷积序列（适合几何建模）
+# ============================================================
+example_3_pure_conv3d:
+  type: "unified"
+  global_defaults:
+    bottleneck_ratio: 4
+    cross_view_strength: "medium"
+    view_branch: true
+    norm_type: "groupnorm"
+  block_configs:
+    - type: enhanced_bottleneck
+      spatial_dilation: 1
+    - type: robust_geometric_block
+      spatial_dilation: 1
+    - type: enhanced_bottleneck
+      spatial_dilation: 2
+
+# ============================================================
+# 示例 4: 渐进式跨视图融合
+# ============================================================
+example_4_progressive:
+  type: "unified"
+  global_defaults:
+    num_heads: 8
+    attn_ratio: 0.5
+    bottleneck_ratio: 4
+    norm_type: "groupnorm"
+  block_configs:
+    # 阶段1: 初始跨视图对齐
+    - type: cross
+      use_match_mask: true
+      mask_mode: "min"
+      mask_scale: 4.0
+    
+    # 阶段2: 几何建模
+    - type: enhanced_bottleneck
+      cross_view_strength: "low"
+      view_branch: true
+    
+    # 阶段3: 视图内细化
+    - type: self
+      use_cpe: true
+    
+    # 阶段4: 增强跨视图融合
+    - type: cross
+      use_attn_pos_enc: true
+      attn_pos_enc_mode: "weighted"
+    
+    # 阶段5: 最终几何细化
+    - type: robust_geometric_block
+      cross_view_strength: "strong"
+
+# ============================================================
+# 示例 5: 轻量级配置（参数少，速度快）
+# ============================================================
+example_5_lightweight:
+  type: "unified"
+  global_defaults:
+    num_heads: 4
+    attn_ratio: 0.25
+    bottleneck_ratio: 8
+    shortcut: true
+  block_configs:
+    - type: cross
+    - type: enhanced_bottleneck
+      view_branch: false  # 关闭视图分支减少参数
+
+# ============================================================
+# 示例 6: 重型配置（高精度）
+# ============================================================
+example_6_heavy:
+  type: "unified"
+  global_defaults:
+    num_heads: 16
+    attn_ratio: 0.75
+    bottleneck_ratio: 2
+    cross_view_strength: "strong"
+    norm_type: "groupnorm"
+  block_configs:
+    - type: cross
+      use_cpe_qk: true
+      use_match_mask: true
+      use_attn_pos_enc: true
+    - type: enhanced_bottleneck
+    - type: self
+      use_cpe: true
+    - type: cross
+      use_attn_pos_enc: true
+    - type: robust_geometric_block
+    - type: cross
+
+# ============================================================
+# 示例 7: 对称双向注意力组合
+# ============================================================
+example_7_symmetric:
+  type: "unified"
+  global_defaults:
+    num_heads: 8
+    attn_ratio: 0.5
+    use_cpe_qk: true
+  block_configs:
+    # 多层对称互注意力
+    - type: cross
+    - type: cross
+    - type: cross
+    - type: cross
+
+# ============================================================
+# 示例 8: 每个block独立配置（最灵活）
+# ============================================================
+example_8_individual:
+  type: "unified"
+  # 不设置global_defaults，每个block完全独立配置
+  block_configs:
+    - type: cross
+      num_heads: 8
+      attn_ratio: 0.5
+      use_cpe_qk: true
+      use_match_mask: true
+      shortcut: true
+    
+    - type: enhanced_bottleneck
+      bottleneck_ratio: 4
+      cross_view_strength: "medium"
+      view_branch: true
+      spatial_dilation: 1
+      norm_type: "groupnorm"
+    
+    - type: self
+      num_heads: 4
+      attn_ratio: 0.25
+      use_cpe: true
+      shortcut: true
+    
+    - type: robust_geometric_block
+      bottleneck_ratio: 2
+      cross_view_strength: "strong"
+      view_branch: false
+      norm_type: "batchnorm"
+
+# ============================================================
+# 参数说明
+# ============================================================
+# 
+# Cross Attention参数:
+#   - num_heads: 注意力头数
+#   - attn_ratio: key维度比例
+#   - use_cpe_qk: 是否对Q/K使用CPE
+#   - use_match_mask: 是否生成匹配mask
+#   - use_attn_pos_enc: 是否使用attention位置编码
+#   - attn_pos_enc_mode: 'weighted' or 'entropy'
+#   - mask_mode: 'min' or 'mean'
+#   - mask_scale: sigmoid缩放因子
+# 
+# Self Attention参数:
+#   - num_heads: 注意力头数
+#   - attn_ratio: key维度比例
+#   - use_cpe: 是否使用CPE
+#   - shortcut: 是否使用残差连接
+# 
+# Enhanced Bottleneck参数:
+#   - bottleneck_ratio: 瓶颈压缩比（4表示C/4）
+#   - cross_view_strength: 'low'/'medium'/'strong'
+#   - view_branch: 是否使用视图分支
+#   - spatial_dilation: 空间膨胀率
+#   - norm_type: 'groupnorm' or 'batchnorm'
+# 
+# Robust Geometric Block参数:
+#   - bottleneck_ratio: 瓶颈压缩比
+#   - cross_view_strength: 跨视图强度
+#   - view_branch: 是否使用视图分支
+#   - norm_type: 归一化类型
+

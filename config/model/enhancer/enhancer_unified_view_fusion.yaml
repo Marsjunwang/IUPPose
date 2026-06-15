@@ -1,0 +1,135 @@
+name: pose_unified_view_fusion
+enhance_type: "both"
+
+pose_enhancer:
+  name: pose_joint_v2
+  
+  # 输入配置
+  input_data: "image"
+  use_norm_xy: false
+  limit_pose_to_fov_overlap: false
+  fov_overlap_epsilon_deg: 0.5
+  
+  # Encoder 配置
+  pose_encoder:
+    name: resnet
+    num_layers: 34
+    num_input_images: 1
+    pretrained: True
+    channels: 3
+    eca_fusion_reduce: false
+    spatila_softmax: false
+    spatila_softmax_tau: 0.2
+    use_norm_xy: false
+    attn_encoder: null
+  
+  # 特征注意力（可选）
+  feat_attn: 
+    name: pairwise_feat_attention
+    channels: 512
+    num_heads: 8
+    attn_ratio: 0.5
+    n_blocks: 1
+    shortcut: true
+    sppf_kernel: 3
+  
+  # 特征融合（可选）
+  feat_fusion:
+    name: pyramid_upsample
+    num_ch_enc: [64, 64, 128, 256, 512]
+    levels: [3, 4]
+    input_strides: [1, 1]
+    downsample_mode: bilinear
+  
+  depth_branch: false
+  group_feature_interaction: false
+  
+  # Pose Decoder 配置
+  pose_decoder:
+    name: pose_decoder_depth_aware_v2
+    use_depth_branch: true
+    rot_representation: "axisangle"
+    use_rot_context: false
+    
+    # ============================================================
+    # 统一View Fusion配置（新！）
+    # ============================================================
+    view_fused_dict:
+      type: "unified"  # 使用统一的UnifiedViewFusion模块
+      
+      # 全局默认参数（所有blocks共享）
+      global_defaults:
+        num_heads: 8
+        attn_ratio: 0.5
+        bottleneck_ratio: 4
+        cross_view_strength: "medium"
+        norm_type: "groupnorm"
+        shortcut: true
+      
+      # Block配置序列（按顺序执行）
+      block_configs:
+        # 第一层：对称互注意力（跨视图交互）
+        - type: cross
+          use_cpe_qk: true
+          use_match_mask: false
+        
+        # 第二层：增强瓶颈3D卷积（几何建模）
+        - type: enhanced_bottleneck
+          view_branch: true
+          spatial_dilation: 1
+        
+        # 第三层：自注意力（视图内细化）
+        - type: self
+          use_cpe: true
+        
+        # 第四层：对称互注意力（再次跨视图交互）
+        - type: cross
+          num_heads: 4  # 覆盖全局默认
+    
+    # 位置编码
+    abs_pos_encoding: false
+    positional_encoding: false
+    learnable_pos_encoding: false
+    use_epipolar_encoding: true
+    abs_pos_h: 38
+    abs_pos_w: 50
+    
+    # 特征层级和网络结构
+    feat_index: -1
+    num_input_features: 1
+    num_frames_to_predict_for: 2
+    stride: 1
+    hidden_channels: 256
+    num_view_per_frame: 1
+    joint_pose: true
+    num_ch_enc: [64, 64, 128, 256, 512]
+    
+    adapter_k: 0
+    adapter_reduction: 4
+    adapter_use_bn: false
+  
+  pose_decoder_rotation:
+    name: pose_decoder_rotation
+    rot_representation: "axisangle"
+    predict_rot_uncertainty: false
+    use_rot_context: false
+    feat_index: -1
+    num_input_features: 1
+    num_frames_to_predict_for: 2
+    stride: 1
+    num_view_per_frame: 1
+    joint_pose: true
+    num_ch_enc: [64, 64, 128, 256, 512]
+    view_fused_dict:
+      type: "unified"
+      global_defaults:
+        num_heads: 4
+        attn_ratio: 0.5
+      block_configs:
+        - type: cross
+
+feat_enhancer:
+  name: panormic_feat
+  panormic_radius: 0.5
+  panormic_resolution: [1.0, 1.0]
+

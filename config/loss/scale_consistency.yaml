@@ -1,0 +1,18 @@
+scale_consistency:
+  # 总权重：控制尺度一致性损失在整体损失中的比重
+  weight: 0.1
+  
+  # 三种loss的启用开关
+  use_geometric: false       # 几何一致性：预测值间的循环投影一致性
+  use_scale_ratio: true     # 尺度比率：统计量比率对齐GT
+  use_photometric: true     # 光度重投影：图像重建约束
+  
+  # 子损失权重
+  geometric_weight: 1.0     # 内部自洽，强约束
+  scale_ratio_weight: 0.1   # 尺度对齐，轻量正则
+  photometric_weight: 1.0   # 视觉约束，强约束
+  
+  # 光度损失配置
+  use_ssim: true            # 是否使用SSIM
+  ssim_weight: 0.85         # SSIM权重 (剩余为L1)
+

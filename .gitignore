@@ -1,0 +1,40 @@
+# data & weights (symlinked, never tracked)
+checkpoints/
+OpenDataLab___ScanNet_v2/
+datasets/
+outputs/
+debug_visualizations/
+third_party/reloc3r/
+
+# vendored run-logs from accelerated_features
+third_party/accelerated_features/outputs/
+
+# python / caches / uv
+.venv/
+.uv-cache/
+.mplconfig/
+**/__pycache__/
+*.pyc
+*.pyo
+build/
+
+# claude / editor
+.claude/settings.local.json
+
+# weights / media / archives
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.mp4
+*.pdf
+*.npz
+*.npy
+*.h5
+*.tar
+*.zip
+*.gz

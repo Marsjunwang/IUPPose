@@ -1,0 +1,38 @@
+steps: 320_000 #160_000
+batch_size: 20
+num_workers: 10
+save_every: 10_000
+grad_clip: 5.0
+gamma_steplr: 0.5
+training_res: [800, 608]
+device_num: 0
+save_ckpt_every: 500
+use_amp: false
+accum_steps: 1
+ema_decay: 0.0
+pc_grad: false
+log_every: 20
+
+# 数据集过滤: 使用 train_list.txt 过滤场景 (与 LoFTR 保持一致)
+# True: 只使用 train_list.txt 中的场景 (推荐, 避免与测试集重合)
+# False: 使用所有 scene_info_0.1_0.7 中的场景
+use_train_list: true
+
+freeze:
+  encoder: false
+  rotation_decoders: false
+  final_decoder: false
+  fusion_modules: false
+optimizer:
+  type: adamw
+  lr: 2.e-4
+  warm_up_steps: 4000
+  cosine_lr: true
+  weight_decay: 0.01
+  alpha: 0.05
+augmentation:
+    enabled: true
+    mode: full
+    preset: strong
+    independent_aug: true
+  

@@ -1,0 +1,92 @@
+# PyramidUpsampleFusion 优化配置示例
+# 
+# 本配置展示了优化后的金字塔上采样融合模块推荐参数
+# 
+# 主要优化点:
+# 1. 使用 depthwise separable convolution 减少参数量和计算量 (~88%)
+# 2. 自适应融合权重学习最优融合策略
+# 3. 增强残差连接保留多尺度细节信息
+#
+# 性能提升预期 (ScanNet 相对pose估计):
+# - 参数量减少: ~88%
+# - FLOPs 减少: ~40-50%
+# - 训练速度提升: ~15-20%
+# - 旋转误差降低: ~5-10%
+# - 平移误差降低: ~8-12%
+
+name: pyramid_upsample
+num_ch_enc: [64, 64, 128, 256, 512]
+
+# 基础参数
+use_bn: true
+act: relu  # 或 silu
+
+# 选择融合的层级 (从粗到细)
+# 例如 [3, 4] 表示只融合 C3 和 C4 层
+levels: [3, 4]
+
+# 输入特征步长 (可选)
+input_strides: [1, 1]  # 与 levels 对齐，每层独立设置
+# 或使用统一步长: input_strides: 1
+
+# 下采样模式
+downsample_mode: bilinear  # 或 avgpool
+
+# =================== 优化参数 ===================
+
+# 是否使用 depthwise separable convolution
+# True: 大幅减少参数量和计算量 (推荐)
+# False: 使用标准 3x3 卷积 (向后兼容)
+use_depthwise: true
+
+# 是否使用自适应融合权重
+# True: 网络学习每层的最优融合权重 (推荐)
+# False: 使用传统 concat 融合 (向后兼容)
+adaptive_weights: true
+
+# 残差连接强度 (0-1)
+# 值越大，保留原始 lateral 特征越多
+# 推荐: 0.3-0.7，根据任务调整
+# - 细节任务 (如分割): 0.5-0.7
+# - 语义任务 (如分类): 0.2-0.4
+# - 0.0: 禁用残差连接 (向后兼容)
+residual_alpha: 0.5
+
+# =================== 配置示例 ===================
+
+# 示例 1: 完全优化版本 (推荐用于新项目)
+# use_depthwise: true
+# adaptive_weights: true
+# residual_alpha: 0.5
+
+# 示例 2: 传统版本 (向后兼容旧模型)
+# use_depthwise: false
+# adaptive_weights: false
+# residual_alpha: 0.0
+
+# 示例 3: 部分优化 (仅轻量卷积)
+# use_depthwise: true
+# adaptive_weights: false
+# residual_alpha: 0.0
+
+# 示例 4: 部分优化 (仅自适应权重)
+# use_depthwise: false
+# adaptive_weights: true
+# residual_alpha: 0.5
+
+# =================== 使用说明 ===================
+
+# 在主配置文件中引用:
+# pose_enhancer:
+#   feat_fusion:
+#     name: pyramid_upsample
+#     num_ch_enc: [64, 64, 128, 256, 512]
+#     levels: [3, 4]
+#     use_depthwise: true
+#     adaptive_weights: true
+#     residual_alpha: 0.5
+
+# 或直接引用此配置文件:
+# pose_enhancer:
+#   feat_fusion: config/model/enhancer/encoder/feat_fusion_optimized.yaml
+

@@ -1,0 +1,161 @@
+name: pose_modified_panormic_feat
+enhance_type: "both"
+
+pose_enhancer:
+  # 使用迭代式姿态估计器 V3（简化FiLM版）
+  name: pose_joint_enhancer_iter_v3
+  
+  # 输入配置
+  input_data: "image"
+  use_norm_xy: false
+  limit_pose_to_fov_overlap: false
+  fov_overlap_epsilon_deg: 0.5
+  
+  # Encoder 配置（共享）
+  pose_encoder:
+    name: resnet
+    num_layers: 34
+    num_input_images: 1
+    pretrained: True
+    channels: 3
+    eca_fusion_reduce: false
+    spatila_softmax: false
+    spatila_softmax_tau: 0.2
+    use_norm_xy: false
+    attn_encoder: null
+  
+  # 特征注意力（可选）
+  feat_attn: null
+  
+  # 特征融合（可选）
+  feat_fusion: null
+  
+  # 深度预测分支（使用 decoder 内部的深度预测）
+  depth_branch: false
+  
+  # 组特征交互（可选）
+  group_feature_interaction: false
+  
+  # 粗旋转解码器配置（-1层，256通道，使用Attention）
+  pose_decoder_rotation:
+    name: pose_decoder_rotation
+    rot_representation: "axisangle"
+    predict_rot_uncertainty: true
+    use_rot_context: false
+    
+    # View Fusion 配置：使用 Attention（全局感受野）
+    view_fused_dict:
+      type: "attention"
+      num_blocks: 2
+      num_heads: 8
+      attn_ratio: 0.5
+      shortcut: true
+      use_self_attn: true
+      use_cpe_qk: false
+      use_cpe_self: false
+      cpe_kernel_size: 7
+      use_match_mask: false
+      mask_mode: "min"
+      mask_scale: 2.0
+      use_sigmoid: true
+    
+    # 网络结构
+    feat_index: -1
+    num_input_features: 1
+    num_frames_to_predict_for: 2
+    stride: 1
+    hidden_channels: 256
+    num_view_per_frame: 1
+    joint_pose: true
+    
+    # 位置编码
+    abs_pos_encoding: false
+    positional_encoding: false
+    learnable_pos_encoding: false
+  
+  # 精细旋转解码器配置（-3层，256通道，带FiLM，使用Conv3D）
+  pose_decoder_rotation_fine:
+    name: pose_decoder_rotation
+    rot_representation: "axisangle"
+    predict_rot_uncertainty: true
+    use_rot_context: true
+    
+    # View Fusion 配置：使用 Conv3D Efficient（局部感受野+效率）
+    view_fused_dict:
+      type: "conv3d_efficient"
+      num_blocks: 4
+      cross_view_strength: "medium"
+      bottleneck_ratio: 4
+      use_intra_att: true
+      view_branch: false
+      view_fused: false
+      block_type: "enhanced_bottleneck"
+    
+    # 网络结构
+    feat_index: -3
+    num_input_features: 1
+    num_frames_to_predict_for: 2
+    stride: 1
+    hidden_channels: 256
+    num_view_per_frame: 1
+    joint_pose: true
+    
+    # 位置编码
+    abs_pos_encoding: false
+    positional_encoding: false
+    learnable_pos_encoding: false
+  
+  # 平移+深度解码器配置（-1层，256通道，带FiLM，使用Attention）
+  pose_decoder:
+    name: pose_decoder_depth_aware_v3
+    use_depth_branch: true
+    rot_representation: "axisangle"
+    use_rot_context: false
+    use_rot_film: true
+    film_hidden_dim: 128
+    
+    # View Fusion 配置：使用 Attention（全局感受野，精准深度）
+    view_fused_dict:
+      type: "attention"
+      num_blocks: 3
+      num_heads: 8
+      attn_ratio: 0.5
+      shortcut: true
+      use_self_attn: true
+      use_cpe_qk: false
+      use_cpe_self: false
+      cpe_kernel_size: 7
+      use_match_mask: false
+      mask_mode: "min"
+      mask_scale: 2.0
+      use_sigmoid: true
+    
+    # 位置编码
+    abs_pos_encoding: false
+    positional_encoding: false
+    learnable_pos_encoding: false
+    use_epipolar_encoding: true
+    abs_pos_h: 38
+    abs_pos_w: 50
+    
+    # 特征层级和网络结构
+    feat_index: -1
+    num_input_features: 1
+    num_frames_to_predict_for: 2
+    stride: 1
+    hidden_channels: 256
+    num_view_per_frame: 1
+    joint_pose: true
+    num_ch_enc: [256, 256, 256, 256, 256]
+    num_resconv_block: 2
+    
+    # 轻量级适配器
+    adapter_k: 0
+    adapter_reduction: 4
+    adapter_use_bn: false
+
+feat_enhancer:
+  name: panormic_feat
+  panormic_radius: 0.5
+  panormic_resolution: [1.0, 1.0]
+

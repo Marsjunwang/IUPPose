@@ -1,0 +1,54 @@
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Generic, Literal, TypeVar
+
+from jaxtyping import Float
+from torch import Tensor, nn
+
+from ...dataset import DatasetCfg
+from ..types import Gaussians
+
+DepthRenderingMode = Literal[
+    "depth",
+    "log",
+    "disparity",
+    "relative_disparity",
+]
+
+
+@dataclass
+class DecoderOutput:
+    color: Float[Tensor, "batch view 3 height width"] | None
+    depth: Float[Tensor, "batch view height width"] | None = None
+    # Optional predictions from enhancer/posenet to avoid mutating batch
+    pred_pose_0to1: Float[Tensor, "batch 4 4"] | None = None
+    pred_pose_1to0: Float[Tensor, "batch 4 4"] | None = None
+    gt_pose_0to1: Float[Tensor, "batch 4 4"] | None = None
+    rot_axisangle: Float[Tensor, "batch 3"] | None = None
+    rot_log_var: Float[Tensor, "batch 3"] | None = None
+
+
+T = TypeVar("T")
+
+
+class Decoder(nn.Module, ABC, Generic[T]):
+    cfg: T
+    dataset_cfg: DatasetCfg
+
+    def __init__(self, cfg: T, dataset_cfg: DatasetCfg) -> None:
+        super().__init__()
+        self.cfg = cfg
+        self.dataset_cfg = dataset_cfg
+
+    @abstractmethod
+    def forward(
+        self,
+        gaussians: Gaussians,
+        extrinsics: Float[Tensor, "batch view 4 4"],
+        intrinsics: Float[Tensor, "batch view 3 3"],
+        near: Float[Tensor, "batch view"],
+        far: Float[Tensor, "batch view"],
+        image_shape: tuple[int, int],
+        depth_mode: DepthRenderingMode | None = None,
+    ) -> DecoderOutput:
+        pass

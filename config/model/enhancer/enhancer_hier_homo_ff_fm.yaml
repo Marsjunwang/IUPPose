@@ -1,0 +1,144 @@
+name: pose_modified_panormic_feat
+enhance_type: "both"
+
+pose_enhancer:
+  name: pose_hier_homo_v2
+  input_data: "image"
+  use_norm_xy: false
+  limit_pose_to_fov_overlap: false
+  fov_overlap_epsilon_deg: 0.5
+  enable_upsample_and_feature_interaction: false
+  group_feature_interaction: false
+  rotation_stage1_mode: "full"
+  trans_gate_tau_start_deg: 180.0
+  trans_gate_tau_end_deg: 180.0
+  debug_translation_use_gt_rotation: false
+  rotation_noise_enabled: false
+  rotation_noise_sigma_deg: 3.0
+  enable_trans_ccl_enhance: false
+  trans_use_gt_anneal_steps: 0
+  trans_gate_warmup_steps: 0
+  trans_gate_tf_start: 0.0
+  trans_gate_tf_end: 0.0
+  enable_bidir_wrap_train: false
+  depth_branch: false
+  use_raw_features: false
+  predict_rot_uncertainty: false
+  predict_trans_uncertainty: false
+  enable_feature_warping: true
+  use_dynamic_warp: false
+  dynamic_warp_margin: 10
+  # FM iterative rotation
+  fm_rotation_enabled: true
+  fm_rotation_n_steps: 4
+  fm_rotation_n_coarse: 3
+  fm_rotation_tf_start: 1.0
+  fm_rotation_tf_end: 0.0
+  fm_rotation_tf_warmup: 0
+  fm_rotation_tf_anneal: 10000 #0 for no anneal, 10000 for anneal
+  # Residual supervision: warp always uses predicted R_accum (no TF), optional residual delta loss
+  fm_rotation_residual_supervision: false
+  fm_rotation_residual_loss_weight: 0.5
+  pose_encoder:
+    name: resnet
+    num_layers: 34
+    num_input_images: 1
+    pretrained: True
+    channels: 3
+    eca_fusion_reduce: false
+    spatila_softmax: false
+    spatila_softmax_tau: 0.2
+    use_norm_xy: false
+    attn_encoder: null
+  feat_attn:
+    name: pairwise_feat_attention
+    channels: 512
+    num_heads: 8
+    attn_ratio: 0.5
+    n_blocks: 1
+    shortcut: true
+    sppf_kernel: 3
+    use_attn_pos_enc: false
+    attn_pos_enc_mode: weighted
+    use_cpe_qk: false
+    use_cpe_self: false
+    cpe_kernel_size: 7
+    use_self_attn: false
+    use_match_mask: false
+    use_sigmoid: false
+    mask_mode: "min"
+    mask_scale: 4.0
+  feat_fusion:
+    name: pyramid_upsample
+    num_ch_enc: [64, 64, 128, 256, 512]
+    levels: [3, 4]
+    input_strides: [1, 1]
+    downsample_mode: bilinear
+  view_interaction:
+    type: 3d_conv
+    blocks: 2
+  pose_decoder_rotation:
+    name: pose_decoder_rotation
+    rot_representation: "axisangle"
+    predict_rot_uncertainty: false
+    use_rot_context: false
+    use_uncertainty_weighted_pooling: false
+    use_epipolar_encoding: false
+    use_step_conditioning: true
+    step_embed_dim: 64
+    view_fused_dict:
+      type: "conv3d_efficient"
+      num_blocks: 3
+      bottleneck_ratio: 4
+      cross_view_strength: "strong"
+      use_intra_att: true
+      view_branch: false
+      view_fused: false
+      block_type: "robust_geometric_block"
+    abs_pos_encoding: false
+    positional_encoding: false
+    learnable_pos_encoding: false
+    feat_index: -2
+    num_input_features: 1
+    num_frames_to_predict_for: 2
+    stride: 1
+    num_view_per_frame: 1
+    joint_pose: true
+    num_ch_enc: [64, 64, 128, 256, 512]
+    adapter_k: 0
+  pose_decoder:
+    name: pose_decoder_depth_aware
+    use_raw_features: false
+    use_rot_context: false
+    predict_trans_uncertainty: false
+    use_epipolar_encoding: false
+    use_score_head: false
+    view_fused_dict:
+      type: "conv3d_efficient"
+      num_blocks: 3
+      bottleneck_ratio: 4
+      cross_view_strength: "strong"
+      use_intra_att: true
+      view_branch: true
+      view_fused: false
+      block_type: "robust_geometric_block"
+    abs_pos_encoding: false
+    positional_encoding: false
+    learnable_pos_encoding: false
+    abs_pos_h: 38
+    abs_pos_w: 50
+    feat_index: -1
+    num_input_features: 1
+    num_frames_to_predict_for: 2
+    use_depth_branch: false
+    head_mode: shared6
+    stride: 1
+    num_view_per_frame: 1
+    joint_pose: true
+    num_ch_enc: [64, 64, 128, 256, 512]
+    adapter_k: 0
+
+feat_enhancer:
+  name: panormic_feat
+  panormic_radius: 0.5
+  panormic_resolution: [1.0, 1.0]

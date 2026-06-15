@@ -1,0 +1,16 @@
+# Benchmark configuration for inference speed testing
+benchmark:
+  # Use automatic mixed precision (FP16/BF16)
+  use_amp: false
+  
+  # AMP dtype: "float16" or "bfloat16"
+  # float16: Better support on older GPUs, faster
+  # bfloat16: Better numerical stability, requires Ampere+ GPUs
+  amp_dtype: "float16"
+  
+  # Number of warmup iterations (to warm up GPU)
+  warmup_iters: 10
+  
+  # Number of iterations for speed benchmark
+  benchmark_iters: 100
+

@@ -1,0 +1,67 @@
+# 迭代式姿态估计训练配置
+# 使用方式:
+#   python pose_tools/train_posenet_v2.py \
+#       model=enhancer/enhancer_joint_iter \
+#       posenet_train=train_pose_iter
+#
+# 说明：使用 enhancer_joint_iter 模型进行迭代式训练
+
+# 核心训练配置
+steps: 160000
+batch_size: 20
+num_workers: 10
+lr: 2e-4
+weight_decay: 0.00
+
+# 优化器配置
+optimizer:
+  type: adamw
+  scheduler: cosine  # "constant" or "cosine"
+  warmup_steps: 2000
+
+# 损失权重
+depth_loss_weight: 0.1
+enable_bidir_loss: false  # 是否启用 1->0 方向监督
+
+# 迭代式损失配置
+# 多级监督会自动应用，权重为 [0.3, 1.0]（2次迭代）
+# 第一次迭代（coarse）权重较小，最后一次（fine）权重为 1.0
+
+# 尺度一致性损失配置
+scale_consistency:
+  enabled: false
+  weight: 0.1
+  use_geometric: true
+  use_scale_ratio: true
+  use_photometric: true
+  geometric_weight: 1.0
+  scale_ratio_weight: 0.1
+  photometric_weight: 0.5
+  use_ssim: true
+  ssim_weight: 0.85
+
+# 场景归一化配置
+scene_normalization:
+  enabled: true
+  target_depth_median: 100.0
+  min_scale_factor: 0.001
+  max_scale_factor: 10.0
+
+# 数据集配置
+dataset_type: megadepth
+megadepth_weight: 0.7
+training_res: [640, 480]
+min_overlap_score: 0.4
+
+# 训练配置
+use_amp: false
+grad_clip: 5.0
+cudnn_benchmark: true
+ddp_find_unused_parameters: false
+
+# 日志和保存
+log_every: 20
+save_every: 10000
+eval_during_train: true
+eval_dataset: auto
+

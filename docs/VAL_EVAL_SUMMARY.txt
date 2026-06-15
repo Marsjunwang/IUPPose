@@ -1,0 +1,109 @@
+ScanNet 验证集评测实现总结
+============================
+
+## 已实现内容
+
+### 1. 核心评测函数 (pose_tools/eval_posenet_lib.py)
+✓ _build_scannet_val_loader() - 构建验证集 DataLoader
+  - 使用 scannet_indices/scene_data/val/*.npz
+  - 支持 max_samples 参数快速测试
+  - 与训练集相同的数据加载方式
+  
+✓ evaluate_posenet_on_scannet_val() - 在验证集上评测
+  - 支持自定义 img_resize (默认 800x608)
+  - 计算与测试集相同的指标（mAcc, AUC, 旋转/平移误差）
+  - 输出 JSON 格式结果
+
+### 2. 评测入口脚本 (pose_tools/eval_scannet_val.py)
+✓ 使用 Hydra 配置系统
+✓ 加载训练保存的 checkpoint
+✓ 调用 evaluate_posenet_on_scannet_val()
+✓ 保存结果到 outputs/posenet_scannet_eval_val/
+
+### 3. Shell 启动脚本 (pose_tools/eval_scannet_val.sh)
+✓ 设置环境变量（PYTHONPATH, SCANNET_ROOT）
+✓ 指定 checkpoint 路径
+✓ 配置与训练一致的模型参数
+✓ 可执行权限已设置
+
+### 4. 结果对比工具 (pose_tools/compare_val_test.py)
+✓ 自动加载验证集和测试集结果
+✓ 并排显示所有关键指标
+✓ 计算差异并提供诊断分析
+✓ 可执行权限已设置
+
+### 5. 使用说明 (pose_tools/EVAL_VAL_README.txt)
+✓ 快速入门指南
+✓ 文件说明
+✓ 预期结果解释
+
+## 快速开始
+
+### 运行完整评测
+bash pose_tools/eval_scannet_val.sh
+
+### 运行快速测试（前50个场景）
+修改 eval_scannet_val.py 第 77 行：
+    max_samples=50,
+
+### 查看对比结果
+python pose_tools/compare_val_test.py
+
+## 结果解读
+
+### 场景 A: 验证集好 (>70%) + 测试集差 (<50%)
+→ 泛化问题
+  原因：过拟合、数据增强副作用、训练/测试集分布差异
+  建议：检查数据增强、增加正则化、分析训练/测试集差异
+
+### 场景 B: 验证集差 (<50%) + 测试集差 (<50%)
+→ 模型/配置问题
+  原因：enable_feature_warping、内参处理错误、图像尺寸不匹配
+  建议：检查内参 scale 计算、图像 resize 逻辑、特征 warping
+
+### 场景 C: 验证集中等 (50-70%) + 测试集差 (<50%)
+→ 轻度泛化问题
+  原因：模型复杂度过高、正则化不足
+  建议：增加 dropout、weight decay、early stopping
+
+## 验证数据集信息
+
+位置: OpenDataLab___ScanNet_v2/scannet_indices/scene_data/val/
+场景数: ~312 个场景的 npz 文件
+格式: 与训练集相同，包含 image pairs、depth、pose 等
+内参: 使用相同的 intrinsics.npz (640x480 depth 内参)
+
+## 注意事项
+
+1. 确保 checkpoint 路径正确
+   当前设置: outputs/posenet_scannet_train_hier_homo/
+             2026_02_01-13_36_54/checkpoints/
+             posenet_md_step_120000.pth
+
+2. 验证集评测使用与训练相同的配置
+   - img_resize: (800, 608)
+   - 不使用数据增强
+   - mode="val" 可以访问 depth 信息
+
+3. 内参处理已修正
+   - 使用 depth 相机内参 (640x480)
+   - scale 计算基于实际图像尺寸
+
+## 文件清单
+
+pose_tools/
+  ├── eval_posenet_lib.py     (已修改，添加了2个函数)
+  ├── eval_scannet_val.py     (新建)
+  ├── eval_scannet_val.sh     (新建，可执行)
+  ├── compare_val_test.py     (新建，可执行)
+  ├── EVAL_VAL_README.txt     (新建)
+  └── VAL_EVAL_SUMMARY.txt    (本文件)
+
+## 下一步
+
+1. 运行验证集评测
+2. 使用 compare_val_test.py 查看对比
+3. 根据结果诊断问题类型
+4. 针对性地修复问题
+
+

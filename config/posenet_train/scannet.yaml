@@ -1,0 +1,73 @@
+# ScanNet PoseNet 训练配置
+#
+# 使用方法:
+# 1. 设置环境变量:
+#    export SCANNET_ROOT=/path/to/OpenDataLab___ScanNet_v2
+#    (代码会自动检测 OpenDataLab 或旧版本目录结构)
+#
+# 2. 运行训练:
+#    python pose_tools/train_posenet.py posenet_train=scannet
+#
+# 3. 评测配置:
+#    - eval_dataset: "auto" (默认，根据训练数据集自动选择)
+#    - eval_dataset: "scannet" (仅评测 ScanNet1500)
+#    - eval_dataset: "megadepth" (仅评测 MegaDepth1500)
+#    - eval_dataset: "both" (同时评测两个数据集)
+#
+# 支持的目录结构:
+# - OpenDataLab: scannet_indices/scene_data/train/ + raw/scans/
+# - 旧版本: scannet_indices/ + scene0000_00/
+
+# 数据集类型: "megadepth" | "scannet" | "mixed"
+dataset_type: scannet
+
+# 训练参数 (对齐 MegaDepth 配置)
+steps: 320_000
+batch_size: 20
+num_workers: 10
+save_every: 10_000
+grad_clip: 5.0
+gamma_steplr: 0.5
+# 图像尺寸 [W, H]
+# - [640, 480]: LoFTR 默认尺寸，与深度图原始尺寸匹配
+# - [800, 608]: 对齐 MegaDepth 训练尺寸，深度图会自动 resize
+training_res: [800, 608]
+device_num: 0
+save_ckpt_every: 500
+use_amp: false
+accum_steps: 1
+ema_decay: 0.0
+pc_grad: false
+log_every: 20
+
+# 模块冻结配置
+freeze:
+  encoder: false
+  rotation_decoders: false
+  final_decoder: false
+  fusion_modules: false
+
+# 优化器配置 (对齐 MegaDepth)
+optimizer:
+  type: adamw
+  lr: 2.e-4
+  warm_up_steps: 4000
+  cosine_lr: true
+  weight_decay: 0.01
+  alpha: 0.05
+
+# ScanNet 特定参数
+min_overlap_score: 0.4  # ScanNet 图像对的最小重叠分数
+depth_loss_weight: 0.1
+eval_during_train: true
+eval_dataset: scannet  # 评测数据集: "scannet" | "megadepth" | "both" | "auto"
+                       # auto: 根据 dataset_type 自动选择
+parallel_load_data: true  # 并行加载数据集，显著加快初始化速度
+n_samples_per_subset: 200  # 每个场景每epoch采样的样本数（默认200）
+
+# DDP 配置
+ddp_find_unused_parameters: true
+
+# 性能优化
+cudnn_benchmark: true
+

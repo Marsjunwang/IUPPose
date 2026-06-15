@@ -1,0 +1,19 @@
+pose_relative:
+  weight_rot: 1.0
+  weight_trans: 1.0
+  weight_trans_dir: 1.0
+  weight_trans_scale: 1.0
+  # Aleatoric rotation uncertainty NLL weight.
+  # Keep this small (e.g. 0.01~0.1). Large values can hurt rotation convergence.
+  weight_rot_uncertainty: 0.05
+  
+  # HuberLoss configuration (optional, default: false)
+  # Provides robustness to outliers while maintaining smooth gradients for small errors
+  use_huber: false
+  # Delta for rotation error (radians): 0.3 ≈ 17°
+  # Errors < delta use L2 loss, errors > delta use L1 loss
+  huber_delta_rot: 0.15
+  # Delta for translation error: adjust based on trans_combined value range
+  huber_delta_trans: 0.5
+
+
